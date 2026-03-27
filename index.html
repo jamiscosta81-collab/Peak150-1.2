@@ -1,0 +1,2688 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PEAK 150 // HANDHELD FIELD TOOL</title>
+<style>
+  /* ═══════════════════════════════════════════════════
+     RESET & BASE
+  ═══════════════════════════════════════════════════ */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #050508;
+    --bg2:       #0a0a12;
+    --bg3:       #0f0f1a;
+    --cyan:      #00f5ff;
+    --magenta:   #ff00aa;
+    --yellow:    #ffe600;
+    --white:     #e8eaf0;
+    --dim:       #4a4a6a;
+    --green:     #00ff88;
+    --red:       #ff3355;
+    --border:    rgba(0,245,255,0.18);
+    --glow-c:    rgba(0,245,255,0.35);
+    --glow-m:    rgba(255,0,170,0.35);
+    --font-mono: 'Courier New', Courier, monospace;
+    --font-ui:   'Segoe UI', system-ui, sans-serif;
+    --r:         6px;
+  }
+
+  html { height: 100%; overflow-x: hidden; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: var(--font-ui);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Scanlines overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 9999;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+  }
+
+  /* Noise texture */
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 9998;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     SCROLLBAR
+  ═══════════════════════════════════════════════════ */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--cyan); border-radius: 3px; }
+
+  /* ═══════════════════════════════════════════════════
+     TYPOGRAPHY HELPERS
+  ═══════════════════════════════════════════════════ */
+  .mono { font-family: var(--font-mono); }
+
+  .glitch {
+    position: relative;
+    display: inline-block;
+  }
+  .glitch::before, .glitch::after {
+    content: attr(data-text);
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    overflow: hidden;
+  }
+  .glitch::before {
+    color: var(--cyan);
+    clip-path: polygon(0 30%, 100% 30%, 100% 50%, 0 50%);
+    transform: translateX(-2px);
+    animation: glitch1 3s infinite;
+  }
+  .glitch::after {
+    color: var(--magenta);
+    clip-path: polygon(0 60%, 100% 60%, 100% 75%, 0 75%);
+    transform: translateX(2px);
+    animation: glitch2 3s infinite;
+  }
+
+  @keyframes glitch1 {
+    0%,90%,100% { transform: translateX(-2px); opacity: 0.8; }
+    92% { transform: translateX(3px) skewX(5deg); opacity: 1; }
+    94% { transform: translateX(-3px); opacity: 0.6; }
+    96% { transform: translateX(2px); opacity: 1; }
+  }
+  @keyframes glitch2 {
+    0%,90%,100% { transform: translateX(2px); opacity: 0.8; }
+    91% { transform: translateX(-3px) skewX(-5deg); opacity: 1; }
+    93% { transform: translateX(3px); opacity: 0.6; }
+    95% { transform: translateX(-2px); opacity: 1; }
+  }
+
+  /* ═══════════════════════════════════════════════════
+     HEADER
+  ═══════════════════════════════════════════════════ */
+  #app-header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(5,5,8,0.95);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    padding: 0 16px;
+  }
+
+  .header-inner {
+    max-width: 900px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    gap: 12px;
+  }
+
+  .logo-block {
+    display: flex;
+    flex-direction: column;
+    line-height: 1;
+  }
+  .logo-title {
+    font-family: var(--font-mono);
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--cyan);
+    text-shadow: 0 0 12px var(--glow-c), 0 0 24px var(--glow-c);
+  }
+  .logo-sub {
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    color: var(--dim);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(0,255,136,0.08);
+    border: 1px solid rgba(0,255,136,0.25);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    color: var(--green);
+    letter-spacing: 0.1em;
+  }
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    animation: pulse-dot 2s infinite;
+  }
+  @keyframes pulse-dot {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.7); }
+  }
+
+  /* ═══════════════════════════════════════════════════
+     NAV TABS
+  ═══════════════════════════════════════════════════ */
+  #nav-tabs {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #nav-tabs::-webkit-scrollbar { display: none; }
+
+  .tabs-inner {
+    max-width: 900px;
+    margin: 0 auto;
+    display: flex;
+    gap: 0;
+  }
+
+  .tab-btn {
+    flex: 0 0 auto;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--dim);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 12px 18px;
+    cursor: pointer;
+    transition: all 0.25s;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+  }
+  .tab-btn:hover { color: var(--white); }
+  .tab-btn.active {
+    color: var(--cyan);
+    border-bottom-color: var(--cyan);
+    text-shadow: 0 0 8px var(--glow-c);
+  }
+  .tab-btn .tab-icon { font-size: 0.9rem; }
+  .tab-badge {
+    background: var(--magenta);
+    color: #fff;
+    border-radius: 10px;
+    padding: 1px 6px;
+    font-size: 0.55rem;
+    font-family: var(--font-mono);
+    box-shadow: 0 0 8px var(--glow-m);
+  }
+
+  /* ═══════════════════════════════════════════════════
+     MAIN CONTENT
+  ═══════════════════════════════════════════════════ */
+  #main-content {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px 16px 60px;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; animation: fadeIn 0.3s ease; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ═══════════════════════════════════════════════════
+     SECTION HEADER
+  ═══════════════════════════════════════════════════ */
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-icon {
+    width: 36px; height: 36px;
+    border: 1px solid var(--cyan);
+    border-radius: var(--r);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem;
+    box-shadow: 0 0 12px var(--glow-c);
+    flex-shrink: 0;
+  }
+  .section-title {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    text-shadow: 0 0 8px var(--glow-c);
+  }
+  .section-sub {
+    font-size: 0.7rem;
+    color: var(--dim);
+    font-family: var(--font-mono);
+    letter-spacing: 0.08em;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     CARDS
+  ═══════════════════════════════════════════════════ */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 18px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.25s, box-shadow 0.25s;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .card:hover { border-color: rgba(0,245,255,0.35); box-shadow: 0 0 20px rgba(0,245,255,0.08); }
+  .card:hover::before { opacity: 1; }
+
+  .card-label {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card-label::before {
+    content: '▸';
+    color: var(--magenta);
+  }
+
+  /* ═══════════════════════════════════════════════════
+     FORM ELEMENTS
+  ═══════════════════════════════════════════════════ */
+  .form-group { margin-bottom: 14px; }
+
+  .form-label {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+
+  .form-input, .form-select, .form-textarea {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    color: var(--white);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    padding: 10px 12px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    -webkit-appearance: none;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 2px rgba(0,245,255,0.12);
+  }
+  .form-input::placeholder { color: var(--dim); }
+  .form-textarea { resize: vertical; min-height: 80px; }
+  .form-select option { background: var(--bg3); color: var(--white); }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 480px) { .form-row { grid-template-columns: 1fr; } }
+
+  /* ═══════════════════════════════════════════════════
+     BUTTONS
+  ═══════════════════════════════════════════════════ */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: none;
+    border-radius: var(--r);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 10px 18px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: rgba(255,255,255,0.08);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .btn:hover::after { opacity: 1; }
+  .btn:active { transform: scale(0.97); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, rgba(0,245,255,0.15), rgba(0,245,255,0.05));
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    box-shadow: 0 0 16px rgba(0,245,255,0.2);
+  }
+  .btn-primary:hover { box-shadow: 0 0 24px rgba(0,245,255,0.4); }
+
+  .btn-danger {
+    background: linear-gradient(135deg, rgba(255,51,85,0.15), rgba(255,51,85,0.05));
+    border: 1px solid var(--red);
+    color: var(--red);
+  }
+  .btn-danger:hover { box-shadow: 0 0 16px rgba(255,51,85,0.3); }
+
+  .btn-success {
+    background: linear-gradient(135deg, rgba(0,255,136,0.15), rgba(0,255,136,0.05));
+    border: 1px solid var(--green);
+    color: var(--green);
+  }
+  .btn-success:hover { box-shadow: 0 0 16px rgba(0,255,136,0.3); }
+
+  .btn-magenta {
+    background: linear-gradient(135deg, rgba(255,0,170,0.15), rgba(255,0,170,0.05));
+    border: 1px solid var(--magenta);
+    color: var(--magenta);
+  }
+  .btn-magenta:hover { box-shadow: 0 0 16px rgba(255,0,170,0.3); }
+
+  .btn-sm { padding: 6px 12px; font-size: 0.62rem; }
+  .btn-lg { padding: 13px 24px; font-size: 0.8rem; }
+  .btn-block { width: 100%; }
+
+  .btn-group {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     PHOTO UPLOAD ZONE
+  ═══════════════════════════════════════════════════ */
+  .photo-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--r);
+    padding: 24px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    background: var(--bg3);
+    position: relative;
+    overflow: hidden;
+  }
+  .photo-zone:hover, .photo-zone.drag-over {
+    border-color: var(--cyan);
+    background: rgba(0,245,255,0.04);
+    box-shadow: 0 0 20px rgba(0,245,255,0.1);
+  }
+  .photo-zone-icon { font-size: 2rem; margin-bottom: 8px; }
+  .photo-zone-text {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--dim);
+    letter-spacing: 0.1em;
+  }
+  .photo-zone-text span { color: var(--cyan); }
+
+  .photo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .photo-thumb {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: transform 0.2s;
+  }
+  .photo-thumb:hover { transform: scale(1.04); border-color: var(--cyan); }
+  .photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-thumb-del {
+    position: absolute; top: 3px; right: 3px;
+    background: rgba(255,51,85,0.85);
+    border: none;
+    border-radius: 50%;
+    width: 18px; height: 18px;
+    color: #fff;
+    font-size: 0.6rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .photo-thumb:hover .photo-thumb-del { opacity: 1; }
+
+  /* ═══════════════════════════════════════════════════
+     FAULT CODE CHIPS
+  ═══════════════════════════════════════════════════ */
+  .fault-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .fault-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(255,51,85,0.12);
+    border: 1px solid rgba(255,51,85,0.35);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--red);
+    animation: chipIn 0.2s ease;
+  }
+  @keyframes chipIn {
+    from { opacity: 0; transform: scale(0.8); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  .fault-chip-del {
+    background: none;
+    border: none;
+    color: var(--red);
+    cursor: pointer;
+    font-size: 0.7rem;
+    padding: 0;
+    line-height: 1;
+    opacity: 0.6;
+    transition: opacity 0.2s;
+  }
+  .fault-chip-del:hover { opacity: 1; }
+
+  /* ═══════════════════════════════════════════════════
+     PARAM TABLE
+  ═══════════════════════════════════════════════════ */
+  .param-table-wrap { overflow-x: auto; }
+  .param-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+  }
+  .param-table th {
+    background: var(--bg3);
+    color: var(--cyan);
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .param-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: var(--white);
+    vertical-align: middle;
+  }
+  .param-table tr:hover td { background: rgba(0,245,255,0.03); }
+  .param-table input {
+    background: transparent;
+    border: none;
+    color: var(--green);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    width: 100%;
+    outline: none;
+    padding: 2px 0;
+  }
+  .param-table input:focus {
+    border-bottom: 1px solid var(--cyan);
+  }
+  .param-num { color: var(--dim); }
+  .param-name { color: var(--white); }
+  .param-unit { color: var(--dim); font-size: 0.6rem; }
+
+  /* ═══════════════════════════════════════════════════
+     PROGRESS / STEP INDICATOR
+  ═══════════════════════════════════════════════════ */
+  .step-bar {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 24px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .step-bar::-webkit-scrollbar { display: none; }
+
+  .step-item {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+  }
+  .step-circle {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 2px solid var(--dim);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--dim);
+    flex-shrink: 0;
+    transition: all 0.3s;
+    position: relative;
+    z-index: 1;
+  }
+  .step-circle.done {
+    border-color: var(--green);
+    background: rgba(0,255,136,0.12);
+    color: var(--green);
+    box-shadow: 0 0 10px rgba(0,255,136,0.3);
+  }
+  .step-circle.active {
+    border-color: var(--cyan);
+    background: rgba(0,245,255,0.12);
+    color: var(--cyan);
+    box-shadow: 0 0 12px var(--glow-c);
+    animation: pulse-step 2s infinite;
+  }
+  @keyframes pulse-step {
+    0%,100% { box-shadow: 0 0 12px var(--glow-c); }
+    50% { box-shadow: 0 0 20px var(--glow-c), 0 0 40px rgba(0,245,255,0.15); }
+  }
+  .step-line {
+    flex: 1;
+    height: 1px;
+    background: var(--dim);
+    margin: 0 4px;
+    transition: background 0.3s;
+  }
+  .step-line.done { background: var(--green); }
+  .step-label {
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    color: var(--dim);
+    text-align: center;
+    margin-top: 4px;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .step-item.active .step-label { color: var(--cyan); }
+  .step-item.done .step-label { color: var(--green); }
+
+  .step-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+    min-width: 50px;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     HANDHELD FORM STEPS
+  ═══════════════════════════════════════════════════ */
+  .step-panel { display: none; }
+  .step-panel.active { display: block; animation: fadeIn 0.3s ease; }
+
+  /* ═══════════════════════════════════════════════════
+     BACKUP LIST
+  ═══════════════════════════════════════════════════ */
+  .backup-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    margin-bottom: 12px;
+    overflow: hidden;
+    transition: border-color 0.25s;
+  }
+  .backup-card:hover { border-color: rgba(0,245,255,0.3); }
+
+  .backup-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+  }
+  .backup-header:hover { background: rgba(0,245,255,0.03); }
+
+  .backup-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--cyan), var(--magenta));
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--bg);
+    flex-shrink: 0;
+  }
+
+  .backup-meta { flex: 1; min-width: 0; }
+  .backup-client {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--white);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .backup-info {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    color: var(--dim);
+    margin-top: 2px;
+  }
+
+  .backup-badges {
+    display: flex;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .badge {
+    padding: 2px 7px;
+    border-radius: 10px;
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.08em;
+  }
+  .badge-fault {
+    background: rgba(255,51,85,0.15);
+    border: 1px solid rgba(255,51,85,0.35);
+    color: var(--red);
+  }
+  .badge-photo {
+    background: rgba(0,245,255,0.1);
+    border: 1px solid rgba(0,245,255,0.25);
+    color: var(--cyan);
+  }
+  .badge-ok {
+    background: rgba(0,255,136,0.1);
+    border: 1px solid rgba(0,255,136,0.25);
+    color: var(--green);
+  }
+
+  .backup-chevron {
+    color: var(--dim);
+    font-size: 0.7rem;
+    transition: transform 0.3s;
+    flex-shrink: 0;
+  }
+  .backup-card.expanded .backup-chevron { transform: rotate(180deg); }
+
+  .backup-body {
+    display: none;
+    padding: 0 16px 16px;
+    border-top: 1px solid var(--border);
+    animation: fadeIn 0.25s ease;
+  }
+  .backup-card.expanded .backup-body { display: block; }
+
+  .backup-section-title {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin: 14px 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .backup-section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .backup-photos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: 6px;
+  }
+  .backup-photo {
+    aspect-ratio: 1;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .backup-photo:hover { transform: scale(1.05); border-color: var(--cyan); }
+  .backup-photo img { width: 100%; height: 100%; object-fit: cover; }
+
+  .backup-params-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 6px;
+  }
+  .backup-param-item {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px;
+  }
+  .backup-param-num { font-family: var(--font-mono); font-size: 0.55rem; color: var(--dim); }
+  .backup-param-name { font-family: var(--font-mono); font-size: 0.65rem; color: var(--white); margin: 2px 0; }
+  .backup-param-val { font-family: var(--font-mono); font-size: 0.75rem; color: var(--green); }
+
+  .backup-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     ADMIN LOGIN
+  ═══════════════════════════════════════════════════ */
+  .admin-login-wrap {
+    max-width: 380px;
+    margin: 40px auto;
+  }
+  .admin-login-box {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 32px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .admin-login-box::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--magenta), var(--cyan), var(--magenta));
+    animation: shimmer 3s infinite;
+  }
+  @keyframes shimmer {
+    0%,100% { opacity: 0.6; }
+    50% { opacity: 1; }
+  }
+
+  .admin-lock-icon {
+    text-align: center;
+    font-size: 2.5rem;
+    margin-bottom: 16px;
+    filter: drop-shadow(0 0 12px var(--magenta));
+  }
+  .admin-title {
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--magenta);
+    margin-bottom: 24px;
+    text-shadow: 0 0 8px var(--glow-m);
+  }
+
+  .input-password-wrap {
+    position: relative;
+  }
+  .input-password-wrap .form-input {
+    padding-right: 40px;
+  }
+  .toggle-pw {
+    position: absolute;
+    right: 10px; top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: var(--dim);
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: color 0.2s;
+    padding: 0;
+  }
+  .toggle-pw:hover { color: var(--cyan); }
+
+  .admin-error {
+    background: rgba(255,51,85,0.1);
+    border: 1px solid rgba(255,51,85,0.3);
+    border-radius: var(--r);
+    padding: 8px 12px;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--red);
+    margin-top: 10px;
+    display: none;
+    animation: fadeIn 0.2s;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     TOAST NOTIFICATION
+  ═══════════════════════════════════════════════════ */
+  #toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 16px;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 320px;
+  }
+  .toast {
+    background: var(--bg2);
+    border-radius: var(--r);
+    padding: 12px 16px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: toastIn 0.3s ease;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  .toast-success { border-left: 3px solid var(--green); color: var(--green); }
+  .toast-error   { border-left: 3px solid var(--red);   color: var(--red); }
+  .toast-info    { border-left: 3px solid var(--cyan);  color: var(--cyan); }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(40px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes toastOut {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(40px); }
+  }
+
+  /* ═══════════════════════════════════════════════════
+     LIGHTBOX
+  ═══════════════════════════════════════════════════ */
+  #lightbox {
+    position: fixed; inset: 0; z-index: 20000;
+    background: rgba(0,0,0,0.92);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(6px);
+  }
+  #lightbox.open { display: flex; animation: fadeIn 0.2s; }
+  #lightbox img {
+    max-width: 90vw;
+    max-height: 85vh;
+    border-radius: var(--r);
+    border: 1px solid var(--border);
+    box-shadow: 0 0 40px rgba(0,245,255,0.2);
+  }
+  #lightbox-close {
+    position: absolute; top: 16px; right: 16px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    width: 36px; height: 36px;
+    color: var(--white);
+    font-size: 1rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s;
+  }
+  #lightbox-close:hover { background: rgba(255,51,85,0.3); }
+
+  /* ═══════════════════════════════════════════════════
+     MODAL
+  ═══════════════════════════════════════════════════ */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 15000;
+    background: rgba(0,0,0,0.8);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.open { display: flex; animation: fadeIn 0.2s; }
+  .modal-box {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 24px;
+    max-width: 480px;
+    width: 100%;
+    position: relative;
+    box-shadow: 0 0 40px rgba(0,245,255,0.1);
+  }
+  .modal-title {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-close {
+    position: absolute; top: 12px; right: 12px;
+    background: none; border: none;
+    color: var(--dim); font-size: 1rem;
+    cursor: pointer; transition: color 0.2s;
+  }
+  .modal-close:hover { color: var(--red); }
+
+  /* ═══════════════════════════════════════════════════
+     STATS ROW
+  ═══════════════════════════════════════════════════ */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 14px;
+    text-align: center;
+  }
+  .stat-val {
+    font-family: var(--font-mono);
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--cyan);
+    text-shadow: 0 0 12px var(--glow-c);
+    line-height: 1;
+  }
+  .stat-label {
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    color: var(--dim);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     SEARCH BAR
+  ═══════════════════════════════════════════════════ */
+  .search-wrap {
+    position: relative;
+    margin-bottom: 16px;
+  }
+  .search-icon {
+    position: absolute;
+    left: 10px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--dim);
+    font-size: 0.85rem;
+    pointer-events: none;
+  }
+  .search-input {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    color: var(--white);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    padding: 10px 12px 10px 34px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-input:focus { border-color: var(--cyan); }
+  .search-input::placeholder { color: var(--dim); }
+
+  /* ═══════════════════════════════════════════════════
+     EMPTY STATE
+  ═══════════════════════════════════════════════════ */
+  .empty-state {
+    text-align: center;
+    padding: 48px 16px;
+  }
+  .empty-icon { font-size: 3rem; margin-bottom: 12px; opacity: 0.4; }
+  .empty-title {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--dim);
+    letter-spacing: 0.1em;
+  }
+  .empty-sub {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--dim);
+    margin-top: 6px;
+    opacity: 0.6;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     EXPORT SECTION
+  ═══════════════════════════════════════════════════ */
+  .export-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+  }
+  .export-info {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--dim);
+  }
+
+  /* ═══════════════════════════════════════════════════
+     ABOUT / INFO TAB
+  ═══════════════════════════════════════════════════ */
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 500px) { .info-grid { grid-template-columns: 1fr; } }
+
+  .info-item {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 14px;
+  }
+  .info-item-label {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    color: var(--dim);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .info-item-val {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    color: var(--white);
+  }
+
+  .fault-ref-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+  }
+  .fault-ref-table th {
+    background: var(--bg3);
+    color: var(--cyan);
+    font-size: 0.58rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .fault-ref-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: var(--white);
+  }
+  .fault-ref-table tr:hover td { background: rgba(0,245,255,0.03); }
+  .fault-code-cell {
+    font-family: var(--font-mono);
+    color: var(--red);
+    font-weight: 700;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     SYNC STATUS
+  ═══════════════════════════════════════════════════ */
+  .sync-banner {
+    background: rgba(255,230,0,0.06);
+    border: 1px solid rgba(255,230,0,0.2);
+    border-radius: var(--r);
+    padding: 10px 14px;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--yellow);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     RESPONSIVE TWEAKS
+  ═══════════════════════════════════════════════════ */
+  @media (max-width: 600px) {
+    .header-inner { height: 50px; }
+    .logo-title { font-size: 0.95rem; }
+    #main-content { padding: 14px 12px 60px; }
+    .card { padding: 14px; }
+    .btn { font-size: 0.65rem; padding: 9px 14px; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* ═══════════════════════════════════════════════════
+     CORNER DECORATIONS
+  ═══════════════════════════════════════════════════ */
+  .corner-deco {
+    position: relative;
+  }
+  .corner-deco::before, .corner-deco::after {
+    content: '';
+    position: absolute;
+    width: 10px; height: 10px;
+    border-color: var(--cyan);
+    border-style: solid;
+  }
+  .corner-deco::before {
+    top: -1px; left: -1px;
+    border-width: 2px 0 0 2px;
+  }
+  .corner-deco::after {
+    bottom: -1px; right: -1px;
+    border-width: 0 2px 2px 0;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     ADMIN PANEL EXTRAS
+  ═══════════════════════════════════════════════════ */
+  .admin-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    background: rgba(255,0,170,0.06);
+    border: 1px solid rgba(255,0,170,0.2);
+    border-radius: var(--r);
+  }
+  .admin-topbar-info {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--magenta);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     LOADING SPINNER
+  ═══════════════════════════════════════════════════ */
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(0,245,255,0.2);
+    border-top-color: var(--cyan);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ═══════════════════════════════════════════════════
+     FAULT SEVERITY BADGES
+  ═══════════════════════════════════════════════════ */
+  .sev-high { color: var(--red); }
+  .sev-med  { color: var(--yellow); }
+  .sev-low  { color: var(--green); }
+
+  /* ═══════════════════════════════════════════════════
+     TERMINAL BLOCK
+  ═══════════════════════════════════════════════════ */
+  .terminal-block {
+    background: #000;
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 14px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--green);
+    line-height: 1.7;
+    overflow-x: auto;
+  }
+  .terminal-block .t-dim { color: var(--dim); }
+  .terminal-block .t-cyan { color: var(--cyan); }
+  .terminal-block .t-red { color: var(--red); }
+  .terminal-block .t-yellow { color: var(--yellow); }
+
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════
+     HEADER
+═══════════════════════════════════════════════════ -->
+<header id="app-header">
+  <div class="header-inner">
+    <div class="logo-block">
+      <div class="logo-title glitch" data-text="PEAK_150">PEAK_150</div>
+      <div class="logo-sub">// Handheld Field Tool v2.4.1</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="status-pill">
+        <div class="status-dot"></div>
+        <span id="status-text">ONLINE</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════
+     NAV TABS
+═══════════════════════════════════════════════════ -->
+<nav id="nav-tabs">
+  <div class="tabs-inner">
+    <button class="tab-btn active" onclick="switchTab('handheld')" id="tab-handheld">
+      <span class="tab-icon">📡</span> Handheld
+    </button>
+    <button class="tab-btn" onclick="switchTab('backups')" id="tab-backups">
+      <span class="tab-icon">💾</span> Meus Backups
+      <span class="tab-badge" id="backup-count-badge">0</span>
+    </button>
+    <button class="tab-btn" onclick="switchTab('faults')" id="tab-faults">
+      <span class="tab-icon">⚠️</span> Ref. Falhas
+    </button>
+    <button class="tab-btn" onclick="switchTab('admin')" id="tab-admin">
+      <span class="tab-icon">🔐</span> Admin
+    </button>
+    <button class="tab-btn" onclick="switchTab('about')" id="tab-about">
+      <span class="tab-icon">ℹ️</span> Sobre
+    </button>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════
+     MAIN CONTENT
+═══════════════════════════════════════════════════ -->
+<main id="main-content">
+
+  <!-- ─────────────────────────────────────────────────
+       TAB: HANDHELD
+  ───────────────────────────────────────────────── -->
+  <div class="tab-panel active" id="panel-handheld">
+
+    <div class="section-header">
+      <div class="section-icon">📡</div>
+      <div>
+        <div class="section-title">Captura de Campo — Handheld</div>
+        <div class="section-sub">// Peak 150 · Diagnóstico & Backup em campo</div>
+      </div>
+    </div>
+
+    <!-- Step bar -->
+    <div class="step-bar" id="step-bar">
+      <div class="step-wrapper active" id="sw-0">
+        <div class="step-circle active" id="sc-0">1</div>
+        <div class="step-label">Cliente</div>
+      </div>
+      <div class="step-line" id="sl-0"></div>
+      <div class="step-wrapper" id="sw-1">
+        <div class="step-circle" id="sc-1">2</div>
+        <div class="step-label">Fotos</div>
+      </div>
+      <div class="step-line" id="sl-1"></div>
+      <div class="step-wrapper" id="sw-2">
+        <div class="step-circle" id="sc-2">3</div>
+        <div class="step-label">Falhas</div>
+      </div>
+      <div class="step-line" id="sl-2"></div>
+      <div class="step-wrapper" id="sw-3">
+        <div class="step-circle" id="sc-3">4</div>
+        <div class="step-label">Parâmetros</div>
+      </div>
+      <div class="step-line" id="sl-3"></div>
+      <div class="step-wrapper" id="sw-4">
+        <div class="step-circle" id="sc-4">5</div>
+        <div class="step-label">Salvar</div>
+      </div>
+    </div>
+
+    <!-- STEP 1: CLIENTE -->
+    <div class="step-panel active" id="step-1">
+      <div class="card corner-deco">
+        <div class="card-label">Identificação do Atendimento</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Nome do Cliente *</label>
+            <input class="form-input" id="f-client" type="text" placeholder="Ex: Indústria ABC Ltda" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label class="form-label">N° OS / Chamado</label>
+            <input class="form-input" id="f-os" type="text" placeholder="OS-2024-001" autocomplete="off">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Técnico Responsável</label>
+            <input class="form-input" id="f-tech" type="text" placeholder="Seu nome" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Modelo do Drive</label>
+            <select class="form-select" id="f-model">
+              <option value="">Selecione...</option>
+              <option value="Peak 150 - 5A">Peak 150 — 5A</option>
+              <option value="Peak 150 - 10A">Peak 150 — 10A</option>
+              <option value="Peak 150 - 20A">Peak 150 — 20A</option>
+              <option value="Peak 150 - 30A">Peak 150 — 30A</option>
+              <option value="Peak 150 - 50A">Peak 150 — 50A</option>
+              <option value="Peak 150 - 75A">Peak 150 — 75A</option>
+              <option value="Peak 150 - 100A">Peak 150 — 100A</option>
+              <option value="Peak 150 - 150A">Peak 150 — 150A</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Localização / Planta</label>
+          <input class="form-input" id="f-location" type="text" placeholder="Ex: Linha de produção 3 — Motor bomba" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Descrição do Problema</label>
+          <textarea class="form-textarea" id="f-desc" placeholder="Descreva brevemente o problema relatado pelo cliente..."></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+          <button class="btn btn-primary" onclick="nextStep(1)">Próximo: Fotos ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2: FOTOS -->
+    <div class="step-panel" id="step-2">
+      <div class="card corner-deco">
+        <div class="card-label">Registro Fotográfico</div>
+        <p style="font-family:var(--font-mono);font-size:0.68rem;color:var(--dim);margin-bottom:14px;">
+          Capture fotos do display, placa de identificação, fiação e qualquer anomalia visual.
+        </p>
+
+        <!-- Camera / Gallery buttons -->
+        <div class="btn-group" style="margin-bottom:14px;">
+          <button class="btn btn-primary" onclick="triggerCamera()">
+            📷 Câmera
+          </button>
+          <button class="btn btn-magenta" onclick="triggerGallery()">
+            🖼️ Galeria
+          </button>
+        </div>
+
+        <!-- Hidden file inputs -->
+        <input type="file" id="input-camera" accept="image/*" capture="environment" multiple style="display:none" onchange="handlePhotos(this)">
+        <input type="file" id="input-gallery" accept="image/*" multiple style="display:none" onchange="handlePhotos(this)">
+
+        <!-- Drop zone -->
+        <div class="photo-zone" id="drop-zone"
+          ondragover="event.preventDefault();this.classList.add('drag-over')"
+          ondragleave="this.classList.remove('drag-over')"
+          ondrop="handleDrop(event)"
+          onclick="triggerGallery()">
+          <div class="photo-zone-icon">📸</div>
+          <div class="photo-zone-text">
+            Arraste fotos aqui ou <span>clique para selecionar</span>
+          </div>
+          <div class="photo-zone-text" style="margin-top:4px;font-size:0.6rem;">
+            JPG, PNG, WEBP — máx. 5 fotos
+          </div>
+        </div>
+
+        <!-- Photo grid preview -->
+        <div class="photo-grid" id="photo-grid"></div>
+
+        <div style="display:flex;justify-content:space-between;margin-top:16px;gap:8px;">
+          <button class="btn btn-danger btn-sm" onclick="prevStep(2)">◀ Voltar</button>
+          <button class="btn btn-primary" onclick="nextStep(2)">Próximo: Falhas ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 3: FALHAS -->
+    <div class="step-panel" id="step-3">
+      <div class="card corner-deco">
+        <div class="card-label">Códigos de Falha</div>
+        <p style="font-family:var(--font-mono);font-size:0.68rem;color:var(--dim);margin-bottom:14px;">
+          Insira os códigos de falha exibidos no display do Peak 150.
+        </p>
+
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <input class="form-input" id="fault-input" type="text" placeholder="Ex: F001, E23, OC..." style="flex:1"
+            onkeydown="if(event.key==='Enter')addFaultChip()">
+          <button class="btn btn-danger" onclick="addFaultChip()">+ Adicionar</button>
+        </div>
+
+        <div class="fault-chips" id="fault-chips"></div>
+
+        <!-- Quick fault selector -->
+        <div style="margin-top:14px;">
+          <div class="card-label" style="margin-bottom:8px;">Falhas Comuns Peak 150</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button class="btn btn-sm" style="border-color:var(--red);color:var(--red);background:rgba(255,51,85,0.08);" onclick="quickFault('F001')">F001</button>
+            <button class="btn btn-sm" style="border-color:var(--red);color:var(--red);background:rgba(255,51,85,0.08);" onclick="quickFault('F002')">F002</button>
+            <button class="btn btn-sm" style="border-color:var(--red);color:var(--red);background:rgba(255,51,85,0.08);" onclick="quickFault('F003')">F003</button>
+            <button class="btn btn-sm" style="border-color:var(--red);color:var(--red);background:rgba(255,51,85,0.08);" onclick="quickFault('F004')">F004</button>
+            <button class="btn btn-sm" style="border-color:var(--red);color:var(--red);background:rgba(255,51,85,0.08);" onclick="quickFault('F005')">F005</button>
+            <button class="btn btn-sm" style="border-color:var(--yellow);color:var(--yellow);background:rgba(255,230,0,0.08);" onclick="quickFault('E01')">E01</button>
+            <button class="btn btn-sm" style="border-color:var(--yellow);color:var(--yellow);background:rgba(255,230,0,0.08);" onclick="quickFault('E02')">E02</button>
+            <button class="btn btn-sm" style="border-color:var(--yellow);color:var(--yellow);background:rgba(255,230,0,0.08);" onclick="quickFault('E03')">E03</button>
+            <button class="btn btn-sm" style="border-color:var(--yellow);color:var(--yellow);background:rgba(255,230,0,0.08);" onclick="quickFault('OC')">OC</button>
+            <button class="btn btn-sm" style="border-color:var(--yellow);color:var(--yellow);background:rgba(255,230,0,0.08);" onclick="quickFault('OV')">OV</button>
+            <button class="btn btn-sm" style="border-color:var(--yellow);color:var(--yellow);background:rgba(255,230,0,0.08);" onclick="quickFault('UV')">UV</button>
+            <button class="btn btn-sm" style="border-color:var(--yellow);color:var(--yellow);background:rgba(255,230,0,0.08);" onclick="quickFault('OH')">OH</button>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;margin-top:16px;gap:8px;">
+          <button class="btn btn-danger btn-sm" onclick="prevStep(3)">◀ Voltar</button>
+          <button class="btn btn-primary" onclick="nextStep(3)">Próximo: Parâmetros ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 4: PARÂMETROS -->
+    <div class="step-panel" id="step-4">
+      <div class="card corner-deco">
+        <div class="card-label">Parâmetros Técnicos</div>
+        <p style="font-family:var(--font-mono);font-size:0.68rem;color:var(--dim);margin-bottom:14px;">
+          Registre os valores lidos no drive. Campos em branco serão ignorados no backup.
+        </p>
+        <div class="param-table-wrap">
+          <table class="param-table">
+            <thead>
+              <tr>
+                <th>Nº</th>
+                <th>Parâmetro</th>
+                <th>Valor Lido</th>
+                <th>Unidade</th>
+              </tr>
+            </thead>
+            <tbody id="param-tbody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:16px;gap:8px;">
+          <button class="btn btn-danger btn-sm" onclick="prevStep(4)">◀ Voltar</button>
+          <button class="btn btn-primary" onclick="nextStep(4)">Próximo: Salvar ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 5: SALVAR -->
+    <div class="step-panel" id="step-5">
+      <div class="card corner-deco">
+        <div class="card-label">Confirmar & Salvar Backup</div>
+
+        <div class="terminal-block" id="summary-terminal" style="margin-bottom:16px;">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Observações Finais</label>
+          <textarea class="form-textarea" id="f-notes" placeholder="Ações realizadas, peças substituídas, próximos passos..."></textarea>
+        </div>
+
+        <div class="btn-group" style="margin-top:8px;">
+          <button class="btn btn-danger btn-sm" onclick="prevStep(5)">◀ Voltar</button>
+          <button class="btn btn-success btn-lg" onclick="saveBackup()" id="save-btn">
+            💾 Salvar Backup
+          </button>
+          <button class="btn btn-magenta btn-sm" onclick="resetForm()">🔄 Novo</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /panel-handheld -->
+
+
+  <!-- ─────────────────────────────────────────────────
+       TAB: MEUS BACKUPS
+  ───────────────────────────────────────────────── -->
+  <div class="tab-panel" id="panel-backups">
+
+    <div class="section-header">
+      <div class="section-icon">💾</div>
+      <div>
+        <div class="section-title">Meus Backups</div>
+        <div class="section-sub">// Dados salvos neste dispositivo</div>
+      </div>
+    </div>
+
+    <div class="sync-banner">
+      ⚡ Dados armazenados localmente neste dispositivo. Use a exportação JSON para compartilhar ou fazer backup externo.
+    </div>
+
+    <div class="stats-row" id="my-stats-row">
+      <div class="stat-card">
+        <div class="stat-val" id="my-total">0</div>
+        <div class="stat-label">Total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="my-faults">0</div>
+        <div class="stat-label">Com Falhas</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="my-photos">0</div>
+        <div class="stat-label">Fotos</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="my-clients">0</div>
+        <div class="stat-label">Clientes</div>
+      </div>
+    </div>
+
+    <div class="export-bar">
+      <div class="export-info" id="export-info">Nenhum backup salvo</div>
+      <div class="btn-group">
+        <button class="btn btn-primary btn-sm" onclick="exportAllBackups()">⬇ Exportar Todos</button>
+        <button class="btn btn-danger btn-sm" onclick="confirmClearAll()">🗑 Limpar Tudo</button>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input class="search-input" id="my-search" type="text" placeholder="Buscar por cliente, OS, técnico..." oninput="renderMyBackups()">
+    </div>
+
+    <div id="my-backup-list"></div>
+  </div><!-- /panel-backups -->
+
+
+  <!-- ─────────────────────────────────────────────────
+       TAB: REFERÊNCIA DE FALHAS
+  ───────────────────────────────────────────────── -->
+  <div class="tab-panel" id="panel-faults">
+
+    <div class="section-header">
+      <div class="section-icon">⚠️</div>
+      <div>
+        <div class="section-title">Referência de Falhas — Peak 150</div>
+        <div class="section-sub">// Banco de dados de erros e soluções</div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input class="search-input" id="fault-search" type="text" placeholder="Buscar código ou descrição..." oninput="filterFaults()">
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div style="overflow-x:auto;">
+        <table class="fault-ref-table" id="fault-ref-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Descrição</th>
+              <th>Causa Provável</th>
+              <th>Ação</th>
+              <th>Sev.</th>
+            </tr>
+          </thead>
+          <tbody id="fault-ref-body">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div><!-- /panel-faults -->
+
+
+  <!-- ─────────────────────────────────────────────────
+       TAB: ADMIN
+  ───────────────────────────────────────────────── -->
+  <div class="tab-panel" id="panel-admin">
+
+    <!-- LOGIN -->
+    <div id="admin-login-section">
+      <div class="admin-login-wrap">
+        <div class="admin-login-box">
+          <div class="admin-lock-icon">🔐</div>
+          <div class="admin-title">// Acesso Restrito — Admin</div>
+          <div class="form-group">
+            <label class="form-label">Senha de Administrador</label>
+            <div class="input-password-wrap">
+              <input class="form-input" id="admin-pw" type="password" placeholder="••••••••"
+                onkeydown="if(event.key==='Enter')adminLogin()">
+              <button class="toggle-pw" onclick="togglePw('admin-pw',this)">👁</button>
+            </div>
+          </div>
+          <button class="btn btn-magenta btn-block" onclick="adminLogin()" style="margin-top:8px;">
+            🔓 Entrar
+          </button>
+          <div class="admin-error" id="admin-error">⛔ Senha incorreta. Tente novamente.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="admin-dashboard-section" style="display:none;">
+
+      <div class="section-header">
+        <div class="section-icon">🔐</div>
+        <div>
+          <div class="section-title">Painel Administrativo</div>
+          <div class="section-sub">// Visualização global de backups</div>
+        </div>
+      </div>
+
+      <div class="admin-topbar">
+        <div class="admin-topbar-info">
+          <span>👤</span>
+          <span>Administrador autenticado</span>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary btn-sm" onclick="adminExportAll()">⬇ Exportar Tudo</button>
+          <button class="btn btn-danger btn-sm" onclick="adminLogout()">🔒 Sair</button>
+        </div>
+      </div>
+
+      <div class="stats-row" id="admin-stats-row">
+        <div class="stat-card">
+          <div class="stat-val" id="adm-total">0</div>
+          <div class="stat-label">Total Backups</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="adm-clients">0</div>
+          <div class="stat-label">Clientes</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="adm-faults">0</div>
+          <div class="stat-label">Com Falhas</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="adm-photos">0</div>
+          <div class="stat-label">Fotos</div>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input class="search-input" id="admin-search" type="text" placeholder="Buscar backups..." oninput="renderAdminBackups()">
+      </div>
+
+      <div id="admin-backup-list"></div>
+    </div>
+
+  </div><!-- /panel-admin -->
+
+
+  <!-- ─────────────────────────────────────────────────
+       TAB: SOBRE
+  ───────────────────────────────────────────────── -->
+  <div class="tab-panel" id="panel-about">
+
+    <div class="section-header">
+      <div class="section-icon">ℹ️</div>
+      <div>
+        <div class="section-title">Sobre o Peak 150 Handheld Tool</div>
+        <div class="section-sub">// Informações do sistema</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div style="text-align:center;padding:16px 0;">
+        <div style="font-family:var(--font-mono);font-size:2rem;color:var(--cyan);text-shadow:0 0 20px var(--glow-c);letter-spacing:0.15em;margin-bottom:6px;">PEAK_150</div>
+        <div style="font-family:var(--font-mono);font-size:0.65rem;color:var(--dim);letter-spacing:0.2em;">HANDHELD FIELD TOOL // v2.4.1</div>
+        <div style="font-family:var(--font-mono);font-size:0.6rem;color:var(--magenta);margin-top:8px;letter-spacing:0.1em;">DIAGNÓSTICO · BACKUP · ANÁLISE</div>
+      </div>
+    </div>
+
+    <div class="info-grid" style="margin-bottom:20px;">
+      <div class="info-item">
+        <div class="info-item-label">Versão</div>
+        <div class="info-item-val">2.4.1</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-label">Plataforma</div>
+        <div class="info-item-val">Web / PWA</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-label">Armazenamento</div>
+        <div class="info-item-val">LocalStorage</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-label">Equipamento</div>
+        <div class="info-item-val">Peak 150 Series</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-label">Backups Salvos</div>
+        <div class="info-item-val" id="about-backup-count">—</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-label">Uso de Armazenamento</div>
+        <div class="info-item-val" id="about-storage">—</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label" style="margin-bottom:10px;">Funcionalidades</div>
+      <div class="terminal-block">
+        <div><span class="t-cyan">▸</span> Captura de fotos via câmera ou galeria</div>
+        <div><span class="t-cyan">▸</span> Registro de códigos de falha com banco de referência</div>
+        <div><span class="t-cyan">▸</span> Tabela de parâmetros técnicos do Peak 150</div>
+        <div><span class="t-cyan">▸</span> Backup local via LocalStorage (offline-first)</div>
+        <div><span class="t-cyan">▸</span> Exportação JSON individual ou em lote</div>
+        <div><span class="t-cyan">▸</span> Painel administrativo protegido por senha</div>
+        <div><span class="t-yellow">◈</span> <span class="t-dim">Em breve:</span> Análise IA de fotos de display</div>
+        <div><span class="t-yellow">◈</span> <span class="t-dim">Em breve:</span> Sincronização em nuvem</div>
+        <div><span class="t-yellow">◈</span> <span class="t-dim">Em breve:</span> Diagnóstico automático por LLM</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <div class="card-label" style="margin-bottom:10px;">Dados de Demonstração</div>
+      <p style="font-family:var(--font-mono);font-size:0.68rem;color:var(--dim);margin-bottom:12px;">
+        Carregue backups de demonstração para explorar as funcionalidades do painel administrativo.
+      </p>
+      <button class="btn btn-magenta" onclick="loadDemoData()">🎭 Carregar Dados Demo</button>
+    </div>
+
+  </div><!-- /panel-about -->
+
+</main><!-- /main-content -->
+
+<!-- ═══════════════════════════════════════════════════
+     TOAST CONTAINER
+═══════════════════════════════════════════════════ -->
+<div id="toast-container"></div>
+
+<!-- ═══════════════════════════════════════════════════
+     LIGHTBOX
+═══════════════════════════════════════════════════ -->
+<div id="lightbox" onclick="closeLightbox()">
+  <button id="lightbox-close" onclick="closeLightbox()">✕</button>
+  <img id="lightbox-img" src="" alt="Foto ampliada">
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     CONFIRM MODAL
+═══════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('confirm-modal')">✕</button>
+    <div class="modal-title" id="confirm-title">Confirmar Ação</div>
+    <p id="confirm-msg" style="font-family:var(--font-mono);font-size:0.72rem;color:var(--dim);margin-bottom:20px;"></p>
+    <div class="btn-group">
+      <button class="btn btn-danger" id="confirm-ok-btn">Confirmar</button>
+      <button class="btn btn-sm" style="border-color:var(--dim);color:var(--dim);" onclick="closeModal('confirm-modal')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════════ -->
+<script>
+/* ════════════════════════════════════════════════════
+   CONSTANTS & STATE
+════════════════════════════════════════════════════ */
+const STORAGE_KEY   = 'peak150_backups';
+const ADMIN_PW      = 'peak150@admin';
+const MAX_PHOTOS    = 5;
+
+let currentStep     = 1;
+let capturedPhotos  = [];  // [{dataUrl, name}]
+let faultCodes      = [];
+let adminLoggedIn   = false;
+
+/* ════════════════════════════════════════════════════
+   PEAK 150 PARAMETERS
+════════════════════════════════════════════════════ */
+const PEAK_PARAMS = [
+  { num:'P01', name:'Frequência de Saída',      unit:'Hz'  },
+  { num:'P02', name:'Tensão de Saída',           unit:'V'   },
+  { num:'P03', name:'Corrente de Saída',         unit:'A'   },
+  { num:'P04', name:'Tensão do Barramento DC',   unit:'V'   },
+  { num:'P05', name:'Temperatura do Dissipador', unit:'°C'  },
+  { num:'P06', name:'Velocidade do Motor',       unit:'RPM' },
+  { num:'P07', name:'Torque do Motor',           unit:'%'   },
+  { num:'P08', name:'Frequência de Referência',  unit:'Hz'  },
+  { num:'P09', name:'Tempo de Aceleração',       unit:'s'   },
+  { num:'P10', name:'Tempo de Desaceleração',    unit:'s'   },
+  { num:'P11', name:'Tensão Nominal do Motor',   unit:'V'   },
+  { num:'P12', name:'Corrente Nominal do Motor', unit:'A'   },
+  { num:'P13', name:'Frequência Nominal',        unit:'Hz'  },
+  { num:'P14', name:'Velocidade Nominal',        unit:'RPM' },
+  { num:'P15', name:'Potência Nominal',          unit:'kW'  },
+];
+
+/* ════════════════════════════════════════════════════
+   FAULT REFERENCE DATABASE
+════════════════════════════════════════════════════ */
+const FAULT_DB = [
+  { code:'F001', desc:'Sobrecorrente na saída',       cause:'Curto-circuito no motor ou fiação',         action:'Verificar isolação do motor e cabos de saída',    sev:'high' },
+  { code:'F002', desc:'Sobretensão no barramento DC', cause:'Desaceleração muito rápida ou tensão alta', action:'Aumentar tempo de desaceleração (P10)',            sev:'high' },
+  { code:'F003', desc:'Subtensão no barramento DC',   cause:'Queda de tensão na rede ou falha de fase',  action:'Verificar tensão de alimentação e fusíveis',       sev:'high' },
+  { code:'F004', desc:'Sobretemperatura do drive',    cause:'Ventilação insuficiente ou carga excessiva',action:'Verificar ventilação e reduzir carga',             sev:'high' },
+  { code:'F005', desc:'Falha de comunicação',         cause:'Cabo RS485 com defeito ou ruído',           action:'Verificar cabeamento e terminação de rede',        sev:'med'  },
+  { code:'E01',  desc:'Advertência de temperatura',   cause:'Temperatura elevada mas dentro do limite',  action:'Monitorar temperatura e melhorar ventilação',      sev:'med'  },
+  { code:'E02',  desc:'Advertência de sobrecarga',    cause:'Corrente acima de 100% por tempo prolongado',action:'Verificar carga mecânica e ajustar parâmetros',   sev:'med'  },
+  { code:'E03',  desc:'Advertência de tensão baixa',  cause:'Tensão de alimentação abaixo do nominal',   action:'Verificar qualidade da rede elétrica',             sev:'med'  },
+  { code:'OC',   desc:'Overcurrent — Sobrecorrente',  cause:'Partida muito rápida, curto ou sobrecarga',  action:'Aumentar rampa de aceleração (P09)',               sev:'high' },
+  { code:'OV',   desc:'Overvoltage — Sobretensão',    cause:'Frenagem regenerativa ou pico de tensão',   action:'Instalar resistor de frenagem ou aumentar P10',    sev:'high' },
+  { code:'UV',   desc:'Undervoltage — Subtensão',     cause:'Queda de tensão na rede',                   action:'Verificar alimentação e contatos do disjuntor',    sev:'high' },
+  { code:'OH',   desc:'Overheat — Superaquecimento',  cause:'Temperatura ambiente alta ou bloqueio do fan',action:'Limpar filtros e verificar ventilador interno',  sev:'high' },
+  { code:'GF',   desc:'Ground Fault — Falta à terra', cause:'Isolação do motor degradada',               action:'Medir resistência de isolação do motor (megôhmetro)',sev:'high'},
+  { code:'PH',   desc:'Phase Loss — Perda de fase',   cause:'Fusível queimado ou contato solto',         action:'Verificar fusíveis e contatos do contator',        sev:'high' },
+  { code:'SC',   desc:'Short Circuit — Curto-circuito',cause:'Falha no IGBT ou curto na saída',          action:'Inspecionar módulo de potência e fiação',          sev:'high' },
+];
+
+/* ════════════════════════════════════════════════════
+   INIT
+════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  buildParamTable();
+  buildFaultRefTable();
+  updateBadgeCount();
+  updateAboutInfo();
+});
+
+/* ════════════════════════════════════════════════════
+   TAB NAVIGATION
+════════════════════════════════════════════════════ */
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+
+  if (name === 'backups') renderMyBackups();
+  if (name === 'admin' && adminLoggedIn) renderAdminBackups();
+  if (name === 'about') updateAboutInfo();
+}
+
+/* ════════════════════════════════════════════════════
+   STEP NAVIGATION
+════════════════════════════════════════════════════ */
+function nextStep(from) {
+  if (from === 1) {
+    if (!document.getElementById('f-client').value.trim()) {
+      showToast('⚠ Informe o nome do cliente para continuar.', 'error');
+      return;
+    }
+  }
+  if (from === 5) return;
+  goToStep(from + 1);
+}
+
+function prevStep(from) {
+  if (from === 1) return;
+  goToStep(from - 1);
+}
+
+function goToStep(n) {
+  document.querySelectorAll('.step-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('step-' + n).classList.add('active');
+
+  for (let i = 0; i < 5; i++) {
+    const sw = document.getElementById('sw-' + i);
+    const sc = document.getElementById('sc-' + i);
+    const sl = document.getElementById('sl-' + i);
+    sw.classList.remove('active', 'done');
+    sc.classList.remove('active', 'done');
+    if (sl) sl.classList.remove('done');
+
+    if (i + 1 < n) {
+      sw.classList.add('done');
+      sc.classList.add('done');
+      sc.textContent = '✓';
+      if (sl) sl.classList.add('done');
+    } else if (i + 1 === n) {
+      sw.classList.add('active');
+      sc.classList.add('active');
+      sc.textContent = n;
+    } else {
+      sc.textContent = i + 1;
+    }
+  }
+
+  currentStep = n;
+  if (n === 5) buildSummary();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ════════════════════════════════════════════════════
+   PARAM TABLE
+════════════════════════════════════════════════════ */
+function buildParamTable() {
+  const tbody = document.getElementById('param-tbody');
+  tbody.innerHTML = PEAK_PARAMS.map(p => `
+    <tr>
+      <td class="param-num">${p.num}</td>
+      <td class="param-name">${p.name}</td>
+      <td><input type="text" id="pval-${p.num}" placeholder="—" autocomplete="off"></td>
+      <td class="param-unit">${p.unit}</td>
+    </tr>
+  `).join('');
+}
+
+function getParamValues() {
+  return PEAK_PARAMS.map(p => ({
+    num: p.num,
+    name: p.name,
+    value: document.getElementById('pval-' + p.num)?.value?.trim() || '',
+    unit: p.unit
+  })).filter(p => p.value !== '');
+}
+
+/* ════════════════════════════════════════════════════
+   FAULT REF TABLE
+════════════════════════════════════════════════════ */
+function buildFaultRefTable(filter = '') {
+  const tbody = document.getElementById('fault-ref-body');
+  const rows = FAULT_DB.filter(f =>
+    !filter ||
+    f.code.toLowerCase().includes(filter) ||
+    f.desc.toLowerCase().includes(filter) ||
+    f.cause.toLowerCase().includes(filter)
+  );
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--dim);font-family:var(--font-mono);font-size:0.7rem;">Nenhuma falha encontrada</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(f => `
+    <tr>
+      <td class="fault-code-cell">${f.code}</td>
+      <td>${f.desc}</td>
+      <td style="color:var(--dim);font-size:0.65rem;">${f.cause}</td>
+      <td style="color:var(--green);font-size:0.65rem;">${f.action}</td>
+      <td><span class="sev-${f.sev}">${f.sev === 'high' ? '🔴' : f.sev === 'med' ? '🟡' : '🟢'}</span></td>
+    </tr>
+  `).join('');
+}
+
+function filterFaults() {
+  const q = document.getElementById('fault-search').value.toLowerCase().trim();
+  buildFaultRefTable(q);
+}
+
+/* ════════════════════════════════════════════════════
+   PHOTO HANDLING
+════════════════════════════════════════════════════ */
+function triggerCamera() { document.getElementById('input-camera').click(); }
+function triggerGallery() { document.getElementById('input-gallery').click(); }
+
+function handlePhotos(input) {
+  const files = Array.from(input.files);
+  processFiles(files);
+  input.value = '';
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+  processFiles(files);
+}
+
+function processFiles(files) {
+  const remaining = MAX_PHOTOS - capturedPhotos.length;
+  if (remaining <= 0) { showToast(`Máximo de ${MAX_PHOTOS} fotos atingido.`, 'error'); return; }
+  const toProcess = files.slice(0, remaining);
+  if (files.length > remaining) showToast(`Apenas ${remaining} foto(s) adicionada(s) — limite de ${MAX_PHOTOS}.`, 'info');
+
+  toProcess.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      capturedPhotos.push({ dataUrl: e.target.result, name: file.name });
+      renderPhotoGrid();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderPhotoGrid() {
+  const grid = document.getElementById('photo-grid');
+  grid.innerHTML = capturedPhotos.map((p, i) => `
+    <div class="photo-thumb" onclick="openLightbox('${p.dataUrl}')">
+      <img src="${p.dataUrl}" alt="${p.name}">
+      <button class="photo-thumb-del" onclick="event.stopPropagation();removePhoto(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+function removePhoto(i) {
+  capturedPhotos.splice(i, 1);
+  renderPhotoGrid();
+}
+
+/* ════════════════════════════════════════════════════
+   FAULT CHIPS
+════════════════════════════════════════════════════ */
+function addFaultChip() {
+  const input = document.getElementById('fault-input');
+  const val = input.value.trim().toUpperCase();
+  if (!val) return;
+  if (faultCodes.includes(val)) { showToast('Código já adicionado.', 'info'); input.value = ''; return; }
+  faultCodes.push(val);
+  input.value = '';
+  renderFaultChips();
+}
+
+function quickFault(code) {
+  if (faultCodes.includes(code)) { showToast('Código já adicionado.', 'info'); return; }
+  faultCodes.push(code);
+  renderFaultChips();
+}
+
+function removeFaultChip(i) {
+  faultCodes.splice(i, 1);
+  renderFaultChips();
+}
+
+function renderFaultChips() {
+  const container = document.getElementById('fault-chips');
+  container.innerHTML = faultCodes.map((c, i) => `
+    <span class="fault-chip">
+      ${c}
+      <button class="fault-chip-del" onclick="removeFaultChip(${i})">✕</button>
+    </span>
+  `).join('');
+}
+
+/* ════════════════════════════════════════════════════
+   SUMMARY
+════════════════════════════════════════════════════ */
+function buildSummary() {
+  const client   = document.getElementById('f-client').value.trim() || '—';
+  const os       = document.getElementById('f-os').value.trim() || '—';
+  const tech     = document.getElementById('f-tech').value.trim() || '—';
+  const model    = document.getElementById('f-model').value || '—';
+  const location = document.getElementById('f-location').value.trim() || '—';
+  const params   = getParamValues();
+  const now      = new Date().toLocaleString('pt-BR');
+
+  const terminal = document.getElementById('summary-terminal');
+  terminal.innerHTML = `
+<span class="t-dim">// PEAK 150 HANDHELD — RESUMO DO ATENDIMENTO</span>
+<span class="t-dim">// ${now}</span>
+
+<span class="t-cyan">CLIENTE   :</span> ${client}
+<span class="t-cyan">OS        :</span> ${os}
+<span class="t-cyan">TÉCNICO   :</span> ${tech}
+<span class="t-cyan">MODELO    :</span> ${model}
+<span class="t-cyan">LOCAL     :</span> ${location}
+<span class="t-cyan">FOTOS     :</span> ${capturedPhotos.length} capturada(s)
+<span class="t-cyan">FALHAS    :</span> ${faultCodes.length ? faultCodes.join(', ') : '<span class="t-dim">nenhuma</span>'}
+<span class="t-cyan">PARÂMETROS:</span> ${params.length} registrado(s)
+  `;
+}
+
+/* ════════════════════════════════════════════════════
+   SAVE BACKUP
+════════════════════════════════════════════════════ */
+function saveBackup() {
+  const client = document.getElementById('f-client').value.trim();
+  if (!client) { showToast('⚠ Nome do cliente obrigatório.', 'error'); return; }
+
+  const btn = document.getElementById('save-btn');
+  btn.innerHTML = '<span class="spinner"></span> Salvando...';
+  btn.disabled = true;
+
+  setTimeout(() => {
+    const backup = {
+      id:        Date.now().toString(),
+      timestamp: new Date().toISOString(),
+      client,
+      os:        document.getElementById('f-os').value.trim(),
+      tech:      document.getElementById('f-tech').value.trim(),
+      model:     document.getElementById('f-model').value,
+      location:  document.getElementById('f-location').value.trim(),
+      desc:      document.getElementById('f-desc').value.trim(),
+      notes:     document.getElementById('f-notes').value.trim(),
+      photos:    capturedPhotos.map(p => p.dataUrl),
+      faults:    [...faultCodes],
+      params:    getParamValues(),
+    };
+
+    const backups = getBackups();
+    backups.unshift(backup);
+    saveBackups(backups);
+
+    btn.innerHTML = '💾 Salvar Backup';
+    btn.disabled = false;
+
+    showToast('✅ Backup salvo com sucesso!', 'success');
+    updateBadgeCount();
+    resetForm();
+  }, 600);
+}
+
+/* ════════════════════════════════════════════════════
+   RESET FORM
+════════════════════════════════════════════════════ */
+function resetForm() {
+  ['f-client','f-os','f-tech','f-location','f-desc','f-notes'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  document.getElementById('f-model').value = '';
+  capturedPhotos = [];
+  faultCodes = [];
+  renderPhotoGrid();
+  renderFaultChips();
+  buildParamTable();
+  goToStep(1);
+}
+
+/* ════════════════════════════════════════════════════
+   LOCALSTORAGE HELPERS
+════════════════════════════════════════════════════ */
+function getBackups() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+  catch { return []; }
+}
+
+function saveBackups(arr) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+  catch (e) { showToast('⚠ Armazenamento cheio. Exporte e limpe backups antigos.', 'error'); }
+}
+
+/* ════════════════════════════════════════════════════
+   RENDER MY BACKUPS
+════════════════════════════════════════════════════ */
+function renderMyBackups() {
+  const backups = getBackups();
+  const q = document.getElementById('my-search').value.toLowerCase().trim();
+  const filtered = q ? backups.filter(b =>
+    (b.client||'').toLowerCase().includes(q) ||
+    (b.os||'').toLowerCase().includes(q) ||
+    (b.tech||'').toLowerCase().includes(q)
+  ) : backups;
+
+  updateMyStats(backups);
+
+  const list = document.getElementById('my-backup-list');
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">💾</div>
+      <div class="empty-title">${q ? 'Nenhum resultado encontrado' : 'Nenhum backup salvo ainda'}</div>
+      <div class="empty-sub">${q ? 'Tente outro termo de busca' : 'Use a aba Handheld para capturar dados em campo'}</div>
+    </div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(b => renderBackupCard(b, false)).join('');
+
+  const info = document.getElementById('export-info');
+  info.textContent = `${backups.length} backup(s) · ${calcStorageSize()}`;
+}
+
+function updateMyStats(backups) {
+  document.getElementById('my-total').textContent   = backups.length;
+  document.getElementById('my-faults').textContent  = backups.filter(b => b.faults?.length).length;
+  document.getElementById('my-photos').textContent  = backups.reduce((s,b) => s + (b.photos?.length||0), 0);
+  document.getElementById('my-clients').textContent = new Set(backups.map(b => b.client)).size;
+}
+
+/* ════════════════════════════════════════════════════
+   RENDER ADMIN BACKUPS
+════════════════════════════════════════════════════ */
+function renderAdminBackups() {
+  const backups = getBackups();
+  const q = document.getElementById('admin-search').value.toLowerCase().trim();
+  const filtered = q ? backups.filter(b =>
+    (b.client||'').toLowerCase().includes(q) ||
+    (b.os||'').toLowerCase().includes(q) ||
+    (b.tech||'').toLowerCase().includes(q)
+  ) : backups;
+
+  // Stats
+  document.getElementById('adm-total').textContent   = backups.length;
+  document.getElementById('adm-clients').textContent = new Set(backups.map(b => b.client)).size;
+  document.getElementById('adm-faults').textContent  = backups.filter(b => b.faults?.length).length;
+  document.getElementById('adm-photos').textContent  = backups.reduce((s,b) => s + (b.photos?.length||0), 0);
+
+  const list = document.getElementById('admin-backup-list');
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">📂</div>
+      <div class="empty-title">${q ? 'Nenhum resultado' : 'Nenhum backup encontrado'}</div>
+      <div class="empty-sub">Os backups salvos pelos técnicos aparecerão aqui</div>
+    </div>`;
+    return;
+  }
+  list.innerHTML = filtered.map(b => renderBackupCard(b, true)).join('');
+}
+
+/* ════════════════════════════════════════════════════
+   BACKUP CARD RENDERER
+════════════════════════════════════════════════════ */
+function renderBackupCard(b, isAdmin) {
+  const dt = new Date(b.timestamp).toLocaleString('pt-BR');
+  const initials = (b.client||'?').slice(0,2).toUpperCase();
+  const photosBadge = b.photos?.length ? `<span class="badge badge-photo">📷 ${b.photos.length}</span>` : '';
+  const faultBadge  = b.faults?.length ? `<span class="badge badge-fault">⚠ ${b.faults.length}</span>` : '<span class="badge badge-ok">✓ OK</span>';
+
+  const photosHtml = b.photos?.length ? `
+    <div class="backup-section-title">Fotos (${b.photos.length})</div>
+    <div class="backup-photos">
+      ${b.photos.map(src => `<div class="backup-photo" onclick="openLightbox('${src}')"><img src="${src}" alt="foto"></div>`).join('')}
+    </div>
+  ` : '';
+
+  const faultsHtml = b.faults?.length ? `
+    <div class="backup-section-title">Códigos de Falha</div>
+    <div class="fault-chips" style="margin-top:0;">
+      ${b.faults.map(f => `<span class="fault-chip">${f}</span>`).join('')}
+    </div>
+  ` : '';
+
+  const paramsHtml = b.params?.length ? `
+    <div class="backup-section-title">Parâmetros (${b.params.length})</div>
+    <div class="backup-params-grid">
+      ${b.params.map(p => `
+        <div class="backup-param-item">
+          <div class="backup-param-num">${p.num}</div>
+          <div class="backup-param-name">${p.name}</div>
+          <div class="backup-param-val">${p.value} <span style="color:var(--dim);font-size:0.55rem;">${p.unit}</span></div>
+        </div>
+      `).join('')}
+    </div>
+  ` : '';
+
+  const notesHtml = b.notes ? `
+    <div class="backup-section-title">Observações</div>
+    <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--dim);padding:8px;background:var(--bg3);border-radius:4px;">${b.notes}</div>
+  ` : '';
+
+  const adminActions = isAdmin ? `
+    <button class="btn btn-danger btn-sm" onclick="deleteBackup('${b.id}',true)">🗑 Excluir</button>
+  ` : `
+    <button class="btn btn-danger btn-sm" onclick="deleteBackup('${b.id}',false)">🗑 Excluir</button>
+  `;
+
+  return `
+    <div class="backup-card" id="bc-${b.id}">
+      <div class="backup-header" onclick="toggleBackupCard('${b.id}')">
+        <div class="backup-avatar">${initials}</div>
+        <div class="backup-meta">
+          <div class="backup-client">${b.client}</div>
+          <div class="backup-info">${dt} · ${b.model||'—'} · OS: ${b.os||'—'}</div>
+        </div>
+        <div class="backup-badges">${faultBadge}${photosBadge}</div>
+        <div class="backup-chevron">▼</div>
+      </div>
+      <div class="backup-body">
+        <div class="info-grid" style="margin-top:12px;">
+          <div class="info-item"><div class="info-item-label">Técnico</div><div class="info-item-val">${b.tech||'—'}</div></div>
+          <div class="info-item"><div class="info-item-label">Localização</div><div class="info-item-val">${b.location||'—'}</div></div>
+        </div>
+        ${b.desc ? `<div style="margin-top:10px;font-family:var(--font-mono);font-size:0.7rem;color:var(--dim);">${b.desc}</div>` : ''}
+        ${photosHtml}
+        ${faultsHtml}
+        ${paramsHtml}
+        ${notesHtml}
+        <div class="backup-actions">
+          <button class="btn btn-primary btn-sm" onclick="exportBackup('${b.id}')">⬇ Exportar JSON</button>
+          ${adminActions}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function toggleBackupCard(id) {
+  const card = document.getElementById('bc-' + id);
+  card.classList.toggle('expanded');
+}
+
+/* ════════════════════════════════════════════════════
+   DELETE BACKUP
+════════════════════════════════════════════════════ */
+function deleteBackup(id, isAdmin) {
+  showConfirm('Excluir Backup', 'Tem certeza que deseja excluir este backup? Esta ação não pode ser desfeita.', () => {
+    const backups = getBackups().filter(b => b.id !== id);
+    saveBackups(backups);
+    showToast('🗑 Backup excluído.', 'info');
+    updateBadgeCount();
+    if (isAdmin) renderAdminBackups();
+    else renderMyBackups();
+  });
+}
+
+/* ════════════════════════════════════════════════════
+   EXPORT
+════════════════════════════════════════════════════ */
+function exportBackup(id) {
+  const backup = getBackups().find(b => b.id === id);
+  if (!backup) return;
+  downloadJSON([backup], `peak150_backup_${backup.client.replace(/\s+/g,'_')}_${id}.json`);
+  showToast('⬇ Exportação iniciada.', 'success');
+}
+
+function exportAllBackups() {
+  const backups = getBackups();
+  if (!backups.length) { showToast('Nenhum backup para exportar.', 'info'); return; }
+  downloadJSON(backups, `peak150_backups_${Date.now()}.json`);
+  showToast(`⬇ ${backups.length} backup(s) exportado(s).`, 'success');
+}
+
+function adminExportAll() {
+  exportAllBackups();
+}
+
+function downloadJSON(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ════════════════════════════════════════════════════
+   CLEAR ALL
+════════════════════════════════════════════════════ */
+function confirmClearAll() {
+  showConfirm('Limpar Todos os Backups', 'Todos os backups salvos serão excluídos permanentemente. Esta ação não pode ser desfeita!', () => {
+    saveBackups([]);
+    updateBadgeCount();
+    renderMyBackups();
+    showToast('🗑 Todos os backups foram removidos.', 'info');
+  });
+}
+
+/* ════════════════════════════════════════════════════
+   ADMIN AUTH
+════════════════════════════════════════════════════ */
+function adminLogin() {
+  const pw = document.getElementById('admin-pw').value;
+  const err = document.getElementById('admin-error');
+  if (pw === ADMIN_PW) {
+    adminLoggedIn = true;
+    document.getElementById('admin-login-section').style.display = 'none';
+    document.getElementById('admin-dashboard-section').style.display = 'block';
+    err.style.display = 'none';
+    renderAdminBackups();
+    showToast('🔓 Acesso administrativo concedido.', 'success');
+  } else {
+    err.style.display = 'block';
+    document.getElementById('admin-pw').value = '';
+    document.getElementById('admin-pw').classList.add('shake');
+    setTimeout(() => document.getElementById('admin-pw').classList.remove('shake'), 500);
+  }
+}
+
+function adminLogout() {
+  adminLoggedIn = false;
+  document.getElementById('admin-login-section').style.display = 'block';
+  document.getElementById('admin-dashboard-section').style.display = 'none';
+  document.getElementById('admin-pw').value = '';
+  showToast('🔒 Sessão encerrada.', 'info');
+}
+
+function togglePw(id, btn) {
+  const input = document.getElementById(id);
+  if (input.type === 'password') { input.type = 'text'; btn.textContent = '🙈'; }
+  else { input.type = 'password'; btn.textContent = '👁'; }
+}
+
+/* ════════════════════════════════════════════════════
+   BADGE COUNT
+════════════════════════════════════════════════════ */
+function updateBadgeCount() {
+  const count = getBackups().length;
+  document.getElementById('backup-count-badge').textContent = count;
+}
+
+/* ════════════════════════════════════════════════════
+   STORAGE SIZE
+════════════════════════════════════════════════════ */
+function calcStorageSize() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY) || '';
+    const kb = (raw.length * 2 / 1024).toFixed(1);
+    return kb > 1024 ? (kb/1024).toFixed(2) + ' MB' : kb + ' KB';
+  } catch { return '—'; }
+}
+
+/* ════════════════════════════════════════════════════
+   ABOUT INFO
+════════════════════════════════════════════════════ */
+function updateAboutInfo() {
+  const backups = getBackups();
+  document.getElementById('about-backup-count').textContent = backups.length;
+  document.getElementById('about-storage').textContent = calcStorageSize();
+}
+
+/* ════════════════════════════════════════════════════
+   LIGHTBOX
+════════════════════════════════════════════════════ */
+function openLightbox(src) {
+  document.getElementById('lightbox-img').src = src;
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open');
+}
+
+/* ════════════════════════════════════════════════════
+   TOAST
+════════════════════════════════════════════════════ */
+function showToast(msg, type = 'info') {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.innerHTML = `<span>${msg}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.animation = 'toastOut 0.3s ease forwards';
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+
+/* ════════════════════════════════════════════════════
+   CONFIRM MODAL
+════════════════════════════════════════════════════ */
+function showConfirm(title, msg, onOk) {
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-msg').textContent = msg;
+  const btn = document.getElementById('confirm-ok-btn');
+  btn.onclick = () => { closeModal('confirm-modal'); onOk(); };
+  document.getElementById('confirm-modal').classList.add('open');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+/* ════════════════════════════════════════════════════
+   DEMO DATA
+════════════════════════════════════════════════════ */
+function loadDemoData() {
+  showConfirm('Carregar Dados Demo', 'Isso adicionará backups de demonstração ao armazenamento local. Continuar?', () => {
+    const demo = [
+      {
+        id: 'demo001',
+        timestamp: new Date(Date.now() - 86400000 * 2).toISOString(),
+        client: 'Petroquímica Norte S.A.',
+        os: 'OS-2024-0892',
+        tech: 'Carlos Mendes',
+        model: 'Peak 150 - 50A',
+        location: 'Planta 2 — Motor bomba centrífuga B-204',
+        desc: 'Drive apresentando trip frequente por sobrecorrente. Motor com ruído anormal.',
+        notes: 'Substituído capacitor do barramento. Drive operando normalmente após ajuste de P09.',
+        photos: [],
+        faults: ['OC', 'F001'],
+        params: [
+          { num:'P01', name:'Frequência de Saída', value:'59.8', unit:'Hz' },
+          { num:'P03', name:'Corrente de Saída', value:'47.2', unit:'A' },
+          { num:'P04', name:'Tensão do Barramento DC', value:'538', unit:'V' },
+          { num:'P05', name:'Temperatura do Dissipador', value:'62', unit:'°C' },
+          { num:'P09', name:'Tempo de Aceleração', value:'15', unit:'s' },
+        ]
+      },
+      {
+        id: 'demo002',
+        timestamp: new Date(Date.now() - 86400000 * 5).toISOString(),
+        client: 'Têxtil Progresso Ltda.',
+        os: 'OS-2024-0841',
+        tech: 'Ana Lima',
+        model: 'Peak 150 - 20A',
+        location: 'Setor de tecelagem — Tear 07',
+        desc: 'Drive não liga após queda de energia. Display mostrando E03.',
+        notes: 'Verificado fusível de entrada queimado. Substituído. Drive retornou à operação.',
+        photos: [],
+        faults: ['E03', 'UV'],
+        params: [
+          { num:'P01', name:'Frequência de Saída', value:'50.0', unit:'Hz' },
+          { num:'P03', name:'Corrente de Saída', value:'18.5', unit:'A' },
+          { num:'P04', name:'Tensão do Barramento DC', value:'310', unit:'V' },
+          { num:'P05', name:'Temperatura do Dissipador', value:'45', unit:'°C' },
+        ]
+      },
+      {
+        id: 'demo003',
+        timestamp: new Date(Date.now() - 86400000 * 10).toISOString(),
+        client: 'Mineração Ouro Verde',
+        os: 'OS-2024-0799',
+        tech: 'Roberto Silva',
+        model: 'Peak 150 - 100A',
+        location: 'Britador primário — Esteira de alimentação',
+        desc: 'Superaquecimento do drive. Temperatura ambiente elevada no painel.',
+        notes: 'Instalado ventilador adicional no painel. Limpeza dos filtros do drive. Temperatura normalizada.',
+        photos: [],
+        faults: ['OH', 'F004'],
+        params: [
+          { num:'P01', name:'Frequência de Saída', value:'45.0', unit:'Hz' },
+          { num:'P03', name:'Corrente de Saída', value:'88.0', unit:'A' },
+          { num:'P04', name:'Tensão do Barramento DC', value:'545', unit:'V' },
+          { num:'P05', name:'Temperatura do Dissipador', value:'85', unit:'°C' },
+          { num:'P06', name:'Velocidade do Motor', value:'1350', unit:'RPM' },
+        ]
+      },
+      {
+        id: 'demo004',
+        timestamp: new Date(Date.now() - 86400000 * 15).toISOString(),
+        client: 'Frigorífico São Paulo',
+        os: 'OS-2024-0755',
+        tech: 'Marcos Oliveira',
+        model: 'Peak 150 - 30A',
+        location: 'Câmara fria 3 — Compressor de amônia',
+        desc: 'Drive em modo de advertência E01. Operando mas com temperatura alta.',
+        notes: 'Ajustado setpoint de temperatura. Verificado sistema de resfriamento do painel.',
+        photos: [],
+        faults: ['E01'],
+        params: [
+          { num:'P01', name:'Frequência de Saída', value:'55.0', unit:'Hz' },
+          { num:'P03', name:'Corrente de Saída', value:'28.5', unit:'A' },
+          { num:'P05', name:'Temperatura do Dissipador', value:'72', unit:'°C' },
+        ]
+      },
+      {
+        id: 'demo005',
+        timestamp: new Date(Date.now() - 86400000 * 20).toISOString(),
+        client: 'Cimento Forte S.A.',
+        os: 'OS-2024-0710',
+        tech: 'Carlos Mendes',
+        model: 'Peak 150 - 150A',
+        location: 'Forno rotativo — Motor principal',
+        desc: 'Comissionamento de novo drive. Substituição do equipamento anterior.',
+        notes: 'Comissionamento concluído com sucesso. Todos os parâmetros configurados conforme manual.',
+        photos: [],
+        faults: [],
+        params: [
+          { num:'P01', name:'Frequência de Saída', value:'60.0', unit:'Hz' },
+          { num:'P03', name:'Corrente de Saída', value:'142.0', unit:'A' },
+          { num:'P04', name:'Tensão do Barramento DC', value:'540', unit:'V' },
+          { num:'P05', name:'Temperatura do Dissipador', value:'55', unit:'°C' },
+          { num:'P06', name:'Velocidade do Motor', value:'1780', unit:'RPM' },
+          { num:'P09', name:'Tempo de Aceleração', value:'30', unit:'s' },
+          { num:'P10', name:'Tempo de Desaceleração', value:'30', unit:'s' },
+          { num:'P11', name:'Tensão Nominal do Motor', value:'380', unit:'V' },
+          { num:'P12', name:'Corrente Nominal do Motor', value:'145', unit:'A' },
+        ]
+      },
+    ];
+
+    const existing = getBackups();
+    const demoIds = demo.map(d => d.id);
+    const merged = [...demo, ...existing.filter(b => !demoIds.includes(b.id))];
+    saveBackups(merged);
+    updateBadgeCount();
+    updateAboutInfo();
+    showToast(`🎭 ${demo.length} backups de demonstração carregados!`, 'success');
+  });
+}
+
+/* ════════════════════════════════════════════════════
+   SHAKE ANIMATION (CSS injection)
+════════════════════════════════════════════════════ */
+const shakeStyle = document.createElement('style');
+shakeStyle.textContent = `
+  @keyframes shake {
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-6px)}
+    40%{transform:translateX(6px)}
+    60%{transform
+:translateX(-4px)}
+    80%{transform:translateX(4px)}
+  }
+  .shake { animation: shake 0.4s ease; }
+`;
+document.head.appendChild(shakeStyle);
+
+/* ════════════════════════════════════════════════════
+   KEYBOARD SHORTCUTS
+════════════════════════════════════════════════════ */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeLightbox();
+    closeModal('confirm-modal');
+  }
+});
+
+/* ════════════════════════════════════════════════════
+   ONLINE / OFFLINE STATUS
+════════════════════════════════════════════════════ */
+function updateOnlineStatus() {
+  const el = document.getElementById('status-text');
+  if (navigator.onLine) {
+    el.textContent = 'ONLINE';
+    el.parentElement.style.borderColor = 'rgba(0,255,136,0.25)';
+    el.parentElement.style.color = 'var(--green)';
+  } else {
+    el.textContent = 'OFFLINE';
+    el.parentElement.style.borderColor = 'rgba(255,230,0,0.25)';
+    el.parentElement.style.color = 'var(--yellow)';
+  }
+}
+window.addEventListener('online',  updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+updateOnlineStatus();
+
+</script>
+</body>
+</html>
